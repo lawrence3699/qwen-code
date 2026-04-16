@@ -6,6 +6,7 @@
 
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { execSync } from 'node:child_process';
 import { createDebugLogger } from '@qwen-code/qwen-code-core';
 
 const debugLogger = createDebugLogger('CLIPBOARD_UTILS');
@@ -149,5 +150,32 @@ export async function cleanupOldClipboardImages(
     }
   } catch {
     // Ignore errors in cleanup
+  }
+}
+
+/**
+ * Copies text to the system clipboard using platform-specific commands.
+ * @param text The text to copy
+ * @returns true if the text was copied successfully
+ */
+export function copyTextToClipboard(text: string): boolean {
+  try {
+    const platform = process.platform;
+    if (platform === 'darwin') {
+      execSync('pbcopy', { input: text });
+    } else if (platform === 'win32') {
+      execSync('clip', { input: text });
+    } else {
+      // Linux: try xclip first, then xsel
+      try {
+        execSync('xclip -selection clipboard', { input: text });
+      } catch {
+        execSync('xsel --clipboard --input', { input: text });
+      }
+    }
+    return true;
+  } catch (error) {
+    debugLogger.error('Failed to copy text to clipboard:', error);
+    return false;
   }
 }

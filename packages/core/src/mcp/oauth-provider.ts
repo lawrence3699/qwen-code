@@ -26,10 +26,12 @@ export const OAUTH_DISPLAY_MESSAGE_EVENT = 'oauth-display-message' as const;
  * Structured display message for i18n support.
  * The `key` is the i18n translation key (English text as key).
  * The `params` are optional interpolation parameters.
+ * The `copyableText` is optional text that the UI can offer to copy to clipboard.
  */
 export interface OAuthDisplayMessage {
   key: string;
   params?: Record<string, string>;
+  copyableText?: string;
 }
 
 /** Payload type for OAuth display message events: structured i18n message or plain string. */
@@ -814,9 +816,13 @@ export class MCPOAuthProvider {
     displayMessage({
       key: 'If the browser does not open, copy and paste this URL into your browser:',
     });
-    displayMessage(`\n${authUrl.toString()}\n`);
     displayMessage({
-      key: 'Make sure to copy the COMPLETE URL - it may wrap across multiple lines.',
+      key: '{{url}}',
+      params: { url: authUrl.toString() },
+      copyableText: authUrl.toString(),
+    });
+    displayMessage({
+      key: 'Press c to copy the URL to clipboard, or copy the COMPLETE URL manually.',
     });
 
     // Start callback server

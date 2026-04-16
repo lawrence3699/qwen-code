@@ -18,8 +18,10 @@ import {
 } from '@qwen-code/qwen-code-core';
 import type { OAuthDisplayPayload } from '@qwen-code/qwen-code-core';
 import { appEvents, AppEvent } from '../../../../utils/events.js';
+import { copyTextToClipboard } from '../../../utils/clipboardUtils.js';
 
 type AuthState = 'idle' | 'authenticating' | 'success' | 'error';
+type CopyState = 'idle' | 'copied' | 'failed';
 
 const AUTO_BACK_DELAY_MS = 2000;
 
@@ -31,6 +33,8 @@ export const AuthenticateStep: React.FC<AuthenticateStepProps> = ({
   const [authState, setAuthState] = useState<AuthState>('idle');
   const [messages, setMessages] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [copyableUrl, setCopyableUrl] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<CopyState>('idle');
   const isRunning = useRef(false);
 
   const runAuthentication = useCallback(async () => {
@@ -47,6 +51,10 @@ export const AuthenticateStep: React.FC<AuthenticateStepProps> = ({
       const text =
         typeof message === 'string' ? message : t(message.key, message.params);
       setMessages((prev) => [...prev, text]);
+      // Capture copyable URL from structured messages
+      if (typeof message !== 'string' && message.copyableText) {
+        setCopyableUrl(message.copyableText);
+      }
     };
     appEvents.on(AppEvent.OauthDisplayMessage, displayListener);
 
@@ -140,6 +148,10 @@ export const AuthenticateStep: React.FC<AuthenticateStepProps> = ({
       if (key.name === 'escape') {
         onBack();
       }
+      if (key.name === 'c' && copyableUrl && authState === 'authenticating') {
+        const success = copyTextToClipboard(copyableUrl);
+        setCopyState(success ? 'copied' : 'failed');
+      }
     },
     { isActive: true },
   );
@@ -176,6 +188,22 @@ export const AuthenticateStep: React.FC<AuthenticateStepProps> = ({
       {authState === 'error' && errorMessage && (
         <Box>
           <Text color={theme.status.error}>{errorMessage}</Text>
+        </Box>
+      )}
+
+      {/* Copy status feedback */}
+      {copyState === 'copied' && (
+        <Box>
+          <Text color={theme.status.success}>
+            {t('URL copied to clipboard!')}
+          </Text>
+        </Box>
+      )}
+      {copyState === 'failed' && (
+        <Box>
+          <Text color={theme.status.error}>
+            {t('Failed to copy URL to clipboard.')}
+          </Text>
         </Box>
       )}
 
